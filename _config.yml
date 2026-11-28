@@ -1,0 +1,7 @@
+# Jekyll settings for the Lean 2 site. GitHub Pages reads this file when it builds the site.
+title: Srikanth Iyer
+# Files that stay in the repo but are not published on the site
+exclude:
+  - README.md
+  - tests/
+  - Gemfile.lock

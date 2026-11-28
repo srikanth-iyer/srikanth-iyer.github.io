@@ -1,0 +1,7 @@
+# Made by Jekyll when it builds the site: never committed
+_site/
+.jekyll-cache/
+.jekyll-metadata
+# Editor and tool files on this computer
+.vscode/
+Gemfile.lock
