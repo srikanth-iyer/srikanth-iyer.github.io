@@ -3,6 +3,7 @@
 import pathlib, re, sys
 from html.parser import HTMLParser
 
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")       # so the Windows console can print ↓, é and other characters
 SITE = pathlib.Path(__file__).resolve().parent.parent / "_site"   # where Jekyll puts the built site
 html = (SITE / "index.html").read_text(encoding="utf-8")
 problems = []                                                     # every failed check goes here
@@ -63,6 +64,19 @@ for word in (r"\bCANA\b", "Capgras", "[Mm]oratori", "Monopoly", "Epilepsy"):   #
 cv_projects = html[html.find('id="cv-projects"'):html.find('id="cv-teaching"')]
 if cv_projects.count('class="entry"') != 1 or "thinky" not in cv_projects:
     problems.append("the CV's project list should hold only thinky")
+
+# Rule: no location. No city names, though institution names that contain one are fine.
+# The research subject "New York towns" isn't a city, so it isn't on this list.
+INSTITUTIONS = ("Binghamton University", "Binghamton Center of Complex Systems",
+                "University of Mumbai", "University of Rochester", "State University of New York")
+CITIES = r"\b(Lisbon|Lisboa|Oeiras|Binghamton|Mumbai|Bombay|Boston|Rochester|Qu[eé]bec|Pune|Delhi|Bangalore|Bengaluru)\b"
+PLACE_TAILS = r", (NY|MA)\b|\bUSA\b|, (India|Portugal|Canada)\b"   # the ", NY, USA" part after a city
+without_institutions = html
+for name in INSTITUTIONS:
+    without_institutions = without_institutions.replace(name, "")   # hide the allowed names first
+for m in re.finditer(CITIES + "|" + PLACE_TAILS, without_institutions):  # case matters: the binghamton.edu links don't match
+    where = without_institutions[max(0, m.start() - 40):m.end() + 10].replace("\n", " ")
+    problems.append(f"a city or place name: {m.group(0)!r} in …{where}…")
 
 # Nothing left over from the preview
 for leftover in ('class="looks"', "preview", "data:image", "photo-switch"):
