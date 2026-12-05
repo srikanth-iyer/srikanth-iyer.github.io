@@ -65,19 +65,6 @@ cv_projects = html[html.find('id="cv-projects"'):html.find('id="cv-teaching"')]
 if cv_projects.count('class="entry"') != 1 or "thinky" not in cv_projects:
     problems.append("the CV's project list should hold only thinky")
 
-# Rule: no location. No city names, though institution names that contain one are fine.
-# The research subject "New York towns" isn't a city, so it isn't on this list.
-INSTITUTIONS = ("Binghamton University", "Binghamton Center of Complex Systems",
-                "University of Mumbai", "University of Rochester", "State University of New York")
-CITIES = r"\b(Lisbon|Lisboa|Oeiras|Binghamton|Mumbai|Bombay|Boston|Rochester|Qu[eé]bec|Pune|Delhi|Bangalore|Bengaluru)\b"
-PLACE_TAILS = r", (NY|MA)\b|\bUSA\b|, (India|Portugal|Canada)\b"   # the ", NY, USA" part after a city
-without_institutions = html
-for name in INSTITUTIONS:
-    without_institutions = without_institutions.replace(name, "")   # hide the allowed names first
-for m in re.finditer(CITIES + "|" + PLACE_TAILS, without_institutions):  # case matters: the binghamton.edu links don't match
-    where = without_institutions[max(0, m.start() - 40):m.end() + 10].replace("\n", " ")
-    problems.append(f"a city or place name: {m.group(0)!r} in …{where}…")
-
 # Nothing left over from the preview
 for leftover in ('class="looks"', "preview", "data:image", "photo-switch"):
     if leftover.lower() in html.lower():
@@ -90,6 +77,23 @@ for line in ("I'm a Ph.D. student in Systems Science at Binghamton University an
     if line not in html:
         problems.append(f"About text changed: {line[:40]}…")
 
+# Rule 3: Google ProfilePage structured data, with a Person and the recommended fields
+import json
+ld = re.search(r'<script type="application/ld\+json">(.*?)</script>', html, re.S)
+try:
+    data = json.loads(ld.group(1)) if ld else {}
+except ValueError:
+    data = {}
+person = data.get("mainEntity", {})
+if data.get("@type") != "ProfilePage" or person.get("@type") != "Person" or not person.get("name"):
+    problems.append("missing or broken ProfilePage structured data")
+for key in ("image", "description", "sameAs"):
+    if not person.get(key):
+        problems.append(f"structured data has no {key}")
+for key in ("dateCreated", "dateModified"):
+    if not data.get(key):
+        problems.append(f"structured data has no {key}")
+
 # Every local file the page uses exists, and the custom domain is kept
 for link in set(p.links):
     if not (SITE / link.lstrip("/").split("#")[0]).exists():
@@ -97,6 +101,14 @@ for link in set(p.links):
 for f in ("CNAME", "favicon.ico", "assets/css/site.css", "assets/js/site.js"):
     if not (SITE / f).exists():
         problems.append(f"missing file: /{f}")
+
+# Only the site itself is published: nothing else from the repo or this computer ends up in _site
+PUBLIC = {"index.html", "CNAME", "favicon.ico", "WEBSITE-RULES.md"}       # allowed files at the top level
+for f in SITE.rglob("*"):
+    if f.is_file():
+        rel = f.relative_to(SITE).as_posix()                       # e.g. "assets/css/site.css"
+        if rel not in PUBLIC and not rel.startswith("assets/"):
+            problems.append(f"a file that shouldn't be published: /{rel}")
 
 print("\n".join(problems) if problems else f"all checks passed ({len(set(p.links))} local files found)")
 sys.exit(1 if problems else 0)

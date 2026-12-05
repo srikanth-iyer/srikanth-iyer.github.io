@@ -4,4 +4,11 @@ _site/
 .jekyll-metadata
 # Editor and tool files on this computer
 .vscode/
+.claude/
 Gemfile.lock
+vendor/
+# Left over from the old Astro version of the site: never committed
+.astro/
+dist/
+node_modules/
+june-drafts-keepers.md

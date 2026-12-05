@@ -1,7 +1,14 @@
 # Jekyll settings for the Lean 2 site. GitHub Pages reads this file when it builds the site.
 title: Srikanth Iyer
-# Files that stay in the repo but are not published on the site
+# Files that stay in the repo (or on this computer) but are not published on the site.
+# This list replaces Jekyll's own defaults, so Gemfile, node_modules and vendor are listed again here.
 exclude:
   - README.md
   - tests/
+  - Gemfile
   - Gemfile.lock
+  - node_modules/
+  - vendor/
+  # Left over from the old Astro version of the site
+  - dist/
+  - june-drafts-keepers.md
