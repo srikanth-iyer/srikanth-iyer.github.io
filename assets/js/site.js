@@ -29,16 +29,17 @@ addEventListener("scroll", progress, { passive: true }); addEventListener("resiz
 
 // ===================== A quote I like, in the footer =====================
 // Each visit shows one at random from my shortlist of nine; "another" shows the next.
+// Credits name the author and the work (never a character); chapters only where checked against the text.
 const QUOTES = [
-  ["There is a crack in everything. That's how the light gets in.", "Leonard Cohen, Anthem"],
-  ["It's tempting to hide in small rooms built from quick answers.", "Merlin Sheldrake, Entangled Life"],
-  ["It is good to have an end to journey toward; but it is the journey that matters, in the end.", "Ursula K. Le Guin, The Left Hand of Darkness"],
-  ["Nobody who says, 'I told you so' has ever been, or will ever be, a hero.", "Ursula K. Le Guin"],
-  ["It's still magic even if you know how it's done.", "Terry Pratchett, A Hat Full of Sky"],
-  ["Humans need fantasy to be human. To be the place where the falling angel meets the rising ape.", "Terry Pratchett, Hogfather"],
-  ["The presence of those seeking the truth is infinitely to be preferred to the presence of those who think they've found it.", "Terry Pratchett, Monstrous Regiment"],
-  ["Open your eyes and then open your eyes again.", "Terry Pratchett, The Wee Free Men"],
-  ["Coming back to where you started is not the same as never leaving.", "Terry Pratchett, A Hat Full of Sky"],
+  ["There is a crack in everything. That's how the light gets in.", "Leonard Cohen, “Anthem”, The Future (1992)"],
+  ["It's tempting to hide in small rooms built from quick answers.", "Merlin Sheldrake, Entangled Life (2020)"],
+  ["It is good to have an end to journey towards; but it is the journey that matters, in the end.", "Ursula K. Le Guin, The Left Hand of Darkness (1969), ch. 15"],
+  ["Nobody who says, 'I told you so' has ever been, or will ever be, a hero.", "Ursula K. Le Guin, “From Elfland to Poughkeepsie” (1973)"],
+  ["It's still magic even if you know how it's done.", "Terry Pratchett, The Wee Free Men (2003)"],
+  ["Humans need fantasy to be human. To be the place where the falling angel meets the rising ape.", "Terry Pratchett, Hogfather (1996)"],
+  ["The presence of those seeking the truth is infinitely to be preferred to the presence of those who think they've found it.", "Terry Pratchett, Monstrous Regiment (2003)"],
+  ["Open your eyes, and then open your eyes again.", "Terry Pratchett, A Hat Full of Sky (2004), ch. 2"],
+  ["Coming back to where you started is not the same as never leaving.", "Terry Pratchett, A Hat Full of Sky (2004), ch. 15"],
 ];
 let quoteAt = (Math.random() * QUOTES.length) | 0;      // a random one each visit
 function showQuote() {

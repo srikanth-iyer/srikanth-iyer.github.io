@@ -118,11 +118,12 @@ for key in ("dateCreated", "dateModified"):
 js = (SITE / "assets/js/site.js").read_text(encoding="utf-8")
 quotes_block = re.search(r"const QUOTES = \[(.*?)\n\];", js, re.S)
 by = re.findall(r'^\s*\[".*", "(.*)"\],$', quotes_block.group(1), re.M) if quotes_block else []
-SHORTLIST = ["Leonard Cohen, Anthem", "Merlin Sheldrake, Entangled Life",
-             "Ursula K. Le Guin, The Left Hand of Darkness", "Ursula K. Le Guin",
-             "Terry Pratchett, A Hat Full of Sky", "Terry Pratchett, Hogfather",
-             "Terry Pratchett, Monstrous Regiment", "Terry Pratchett, The Wee Free Men",
-             "Terry Pratchett, A Hat Full of Sky"]
+SHORTLIST = ["Leonard Cohen, “Anthem”, The Future (1992)", "Merlin Sheldrake, Entangled Life (2020)",
+             "Ursula K. Le Guin, The Left Hand of Darkness (1969), ch. 15",
+             "Ursula K. Le Guin, “From Elfland to Poughkeepsie” (1973)",
+             "Terry Pratchett, The Wee Free Men (2003)", "Terry Pratchett, Hogfather (1996)",
+             "Terry Pratchett, Monstrous Regiment (2003)", "Terry Pratchett, A Hat Full of Sky (2004), ch. 2",
+             "Terry Pratchett, A Hat Full of Sky (2004), ch. 15"]
 if by != SHORTLIST:
     problems.append(f"footer quotes are not the shortlist of nine: {by}")
 
@@ -148,7 +149,7 @@ for title, urls in titles.items():
 
 # Every local file and page the site uses exists, and the custom domain is kept
 for link in {l for p in parsed.values() for l in p.links}:
-    path = link.lstrip("/").split("#")[0]
+    path = link.lstrip("/").split("#")[0].split("?")[0]
     if not (SITE / (path + "index.html" if path.endswith("/") or not path else path)).exists():
         problems.append(f"missing file: {link}")
 for f in ("CNAME", "favicon.ico", "assets/css/site.css", "assets/js/site.js"):
