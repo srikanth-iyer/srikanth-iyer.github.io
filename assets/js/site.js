@@ -28,24 +28,17 @@ function progress() {
 addEventListener("scroll", progress, { passive: true }); addEventListener("resize", progress);
 
 // ===================== A quote I like, in the footer =====================
-// Each visit shows one at random from quotes saved in my notes; "another" shows the next.
+// Each visit shows one at random from my shortlist of nine; "another" shows the next.
 const QUOTES = [
-  ["There's a crack in everything, that's how the light gets in.", "Leonard Cohen"],
-  ["It's tempting to hide in small rooms made from quick answers.", "Merlin Sheldrake, Entangled Life"],
-  ["We are an ecosystem of collective intelligence.", "Michael Levin"],
-  ["In innocence there is no strength against evil, but in it lay strength to do good.", "Ursula K. Le Guin, The Farthest Shore"],
+  ["There is a crack in everything. That's how the light gets in.", "Leonard Cohen, Anthem"],
+  ["It's tempting to hide in small rooms built from quick answers.", "Merlin Sheldrake, Entangled Life"],
   ["It is good to have an end to journey toward; but it is the journey that matters, in the end.", "Ursula K. Le Guin, The Left Hand of Darkness"],
-  ["Only in silence the word, only in dark the light, only in dying life: bright the hawk's flight on the empty sky.", "Ursula K. Le Guin, A Wizard of Earthsea"],
   ["Nobody who says, 'I told you so' has ever been, or will ever be, a hero.", "Ursula K. Le Guin"],
   ["It's still magic even if you know how it's done.", "Terry Pratchett, A Hat Full of Sky"],
-  ["If you don't turn your life into a story, you just become a part of someone else's story.", "Terry Pratchett, The Amazing Maurice and His Educated Rodents"],
   ["Humans need fantasy to be human. To be the place where the falling angel meets the rising ape.", "Terry Pratchett, Hogfather"],
-  ["There isn't a way things should be. There's just what happens, and what we do.", "Terry Pratchett, A Hat Full of Sky"],
-  ["A good plan isn't one where someone wins, it's where nobody thinks they've lost.", "Terry Pratchett, The Amazing Maurice and His Educated Rodents"],
   ["The presence of those seeking the truth is infinitely to be preferred to the presence of those who think they've found it.", "Terry Pratchett, Monstrous Regiment"],
   ["Open your eyes and then open your eyes again.", "Terry Pratchett, The Wee Free Men"],
   ["Coming back to where you started is not the same as never leaving.", "Terry Pratchett, A Hat Full of Sky"],
-  ["Real stupidity beats artificial intelligence every time.", "Terry Pratchett, Hogfather"],
 ];
 let quoteAt = (Math.random() * QUOTES.length) | 0;      // a random one each visit
 function showQuote() {
@@ -372,19 +365,26 @@ function whileActive(el, on, off) {
   });
 })();
 
-// ---------- Contact: the box opens the visitor's email app with the message filled in ----------
-// GitHub Pages can't send mail itself, so the form hands the message to the visitor's own email app.
-document.getElementById("write")?.addEventListener("submit", (e) => {   // only the Contact page has the form
-  e.preventDefault();                                                   // don't reload the page
-  const form = e.target, status = document.getElementById("status");
-  if (!form.checkValidity()) { status.textContent = "Please fill in your name, email and message."; return; }
-  const name = form.elements.name.value.trim();                         // what the visitor typed
-  const from = form.elements.email.value.trim();
-  const msg = form.elements.message.value.trim();
-  const subject = encodeURIComponent("Message from " + name);           // encode so spaces and symbols survive
-  const body = encodeURIComponent(msg + "\n\n" + name + " (" + from + ")");
-  location.href = "mailto:tosrikanthiyer@gmail.com?subject=" + subject + "&body=" + body;   // opens their email app
-  status.textContent = "Your email app should open with the message ready to send.";
+// ---------- Contact: the box sends the message to my Google Apps Script, which emails it to me ----------
+{                                                       // a block, so form and status stay local
+const form = document.getElementById("write"), status = document.getElementById("status");
+if (form) form.addEventListener("submit", async (e) => {
+  e.preventDefault();                                   // stay on this page
+  const data = Object.fromEntries(new FormData(form));  // name, email, message, website
+  if (data.website) return;                             // the hidden field was filled: a bot
+  if (!form.checkValidity()) { status.textContent = "Please add your name, a valid email and a message."; form.reportValidity(); return; }
+  status.textContent = "Sending…";
+  try {
+    // Sent as plain text so the browser doesn't need an extra permission check that Google scripts can't answer
+    const res = await fetch(form.dataset.endpoint, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ name: data.name, email: data.email, message: data.message }) });
+    const reply = await res.json().catch(() => ({}));     // the script answers {ok: true} when the email went
+    if (!res.ok || reply.ok !== true) throw new Error(reply.error || res.status);
+    form.reset(); status.textContent = "Thank you. Your message is on its way.";
+  } catch (err) {
+    status.textContent = "That didn't go through. Please try again, or email me at tosrikanthiyer@gmail.com.";
+  }
 });
+}
 
 progress();

@@ -5,6 +5,7 @@ title: Srikanth Iyer
 exclude:
   - README.md
   - tests/
+  - tools/
   - Gemfile
   - Gemfile.lock
   - node_modules/

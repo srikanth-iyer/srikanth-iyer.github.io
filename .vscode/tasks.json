@@ -1,0 +1,39 @@
+// VS Code tasks for this folder. Run one with Ctrl+Shift+P → "Tasks: Run Task".
+{
+  // The version of VS Code's task file format (always "2.0.0")
+  "version": "2.0.0",
+  "tasks": [
+    {
+      // The name shown in the task list
+      "label": "Serve site",
+      // "shell" means: type the command below into a terminal
+      "type": "shell",
+      // Run it in PowerShell, the Windows terminal
+      "options": {
+        "shell": {
+          "executable": "powershell.exe",
+          // -ExecutionPolicy Bypass lets this one script run even if Windows blocks scripts by default
+          // -File means: run the script file named in "command"
+          "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"]
+        }
+      },
+      // serve-site.ps1 (next to this file) finds a free port from 4000 up and starts Jekyll on it
+      "command": "${workspaceFolder}\\.vscode\\serve-site.ps1",
+      // The server keeps running until you stop it, so VS Code shouldn't wait for it to finish
+      "isBackground": true,
+      // Watch the server's output to know when it is ready (or broken)
+      "problemMatcher": {
+        // No error parsing needed; an empty pattern list keeps VS Code quiet
+        "pattern": [{ "regexp": "^$" }],
+        "background": {
+          // A line like this means a rebuild has started
+          "beginsPattern": "Generating\\.\\.\\.",
+          // This line means the site is ready to view
+          "endsPattern": "Server running"
+        }
+      },
+      // Make it the default build task, so Ctrl+Shift+B starts it too
+      "group": { "kind": "build", "isDefault": true }
+    }
+  ]
+}

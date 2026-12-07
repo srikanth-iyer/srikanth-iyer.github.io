@@ -305,6 +305,7 @@ h3 { font-family: var(--display); font-weight: 700; letter-spacing: -0.015em; li
 .write input, .write textarea { font: inherit; font-weight: 400; font-size: 16px; color: var(--fg); background: var(--panel-solid); border: 1px solid var(--line); border-radius: 10px; padding: 11px 13px; width: 100%; }
 .write textarea { resize: vertical; min-height: 150px; }
 .write input:focus, .write textarea:focus { outline: 3px solid var(--spot); outline-offset: 1px; }
+.write .trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }   /* the bot trap, off screen */
 .write .row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .status { margin: 0; color: var(--muted); font-size: 14.5px; }
 @media (max-width: 820px) { .contact { grid-template-columns: 1fr; } }
