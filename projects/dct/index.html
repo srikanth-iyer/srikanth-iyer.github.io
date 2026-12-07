@@ -1,0 +1,60 @@
+---
+layout: default
+title: "Canalization and robustness in collective intelligence · Srikanth Iyer"
+description: "Evolution selects for logical redundancy, or canalization, in collective decision-making rules under random perturbations."
+nav: projects
+---
+<section class="view on" data-view="dct" aria-label="Canalization and robustness in collective intelligence">
+  <div class="crumbs"><a href="/">Home</a> / <a href="/projects/">Projects</a> / Density classification</div>
+  <header class="page-head">
+    <span class="label">Research · Bio-inspired computation and collective intelligence</span>
+    <h1 class="two">Canalization and robustness <em>in collective intelligence</em></h1>
+    <p class="lede">How does evolution shape systems that must make reliable decisions under random perturbations? We evolve collective decision-making rules for decentralized consensus, the density classification task, and find that evolution relies on logical redundancy (canalization), where a decision rests on only some of its inputs, to produce better collective decisions.</p>
+    <div class="meta-row"><span class="chip">CASCI lab, Binghamton</span><span class="chip">GPU simulation (CuPy)</span><span class="chip">10T+ simulation runs</span><span class="chip">CCS 2026 · 3rd place, Best Student Presentation</span></div>
+  </header>
+
+  <section class="chapter wide" aria-label="The project in three steps">
+    <div class="panel story">
+      <span class="label story-label"><b>Story</b>scroll, then tap the ring</span>
+      <div class="pin">
+        <canvas id="dct-ring" role="img" aria-label="A ring of 149 black and white cells. Each new step is drawn as an outer ring, so time grows outward."></canvas>
+        <div class="readout" aria-live="polite"><span>Rule: <b id="r-rule">GKL</b></span><span>Noise: <b id="r-noise">0%</b></span><span>Black cells: <b id="r-dens">50%</b></span></div>
+        <div class="readout"><span>Tap the ring to flip cells. Time grows outward.</span><button class="ring-pause" type="button" id="ring-pause" hidden>Pause the ring</button></div>
+      </div>
+      <div>
+        <article class="step on" data-ch="1"><div class="numeral">I</div><h3>The task</h3>
+          <p>Picture 149 cells sitting in a ring. Each one is black or white, and each can see only a few neighbours on either side.</p>
+          <p>The question for the whole ring: were most cells black, or most white, at the start? If every cell can turn all black or all white to give the answer, the ring has computed something none of its cells could see.</p>
+          <p>This is the density classification task, a test of decentralized consensus. The rule shown here, called GKL, solves it surprisingly well.</p></article>
+        <article class="step" data-ch="2"><div class="numeral">II</div><h3>Add noise</h3>
+          <p>Real systems face random perturbations. So we flip cells at random while the ring is still deciding, and watch what breaks.</p>
+          <p>The ring now runs a plain local majority vote: each cell copies whatever most of its close neighbours are. It sounds sensible, but it freezes into stripes and never reaches one answer.</p>
+          <p>We evolve rules for this task under noise and score each with Robust Performance: the area under its accuracy-versus-noise curve, a single score for how well a decision rule holds up under random errors. In all, over 10 trillion GPU simulation runs (CuPy) and evolutionary searches.</p></article>
+        <article class="step" data-ch="3"><div class="numeral">III</div><h3>Canalization</h3>
+          <p>Evolution selects for canalized rules: they have logical redundancy, so their decision rests on only some of their inputs. GKL is one of them. A white cell only looks one way, a black cell only the other.</p>
+          <p>Back on GKL, with the same noise, the ring still finds the majority. Tap it to throw in a burst of noise and watch it recover.</p>
+          <p class="quote">Under noise, evolution selects for rules that rely on only some of their inputs.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="chapter wide" aria-labelledby="h-dct-team">
+    <div class="panel">
+      <div class="info">
+        <div class="col"><h2 class="two" id="h-dct-team">The team</h2>
+        <div class="box"><p>Srikanth Iyer, Annajirao Challa, Duxiao Hao, Jordan C. Rozum and <a href="https://www.binghamton.edu/ssie/people/profile.html?id=rocha" rel="noopener">Luis M. Rocha</a>, in the <a href="https://casci.binghamton.edu/" rel="noopener">CASCI lab</a> at Binghamton University.</p></div></div>
+        <div class="col"><h2 class="two"><em>and where it's been</em></h2>
+        <div class="box"><ul>
+          <li>CBR Pizza Seminar, Lisbon (Dec 2026). Invited talk, upcoming: <em>Selective inattention: logical redundancy as a route to robust collective decisions</em></li>
+          <li>CCS 2026, Binghamton (Oct 2026). Best Student Presentation Award, 3rd place</li>
+          <li>CPIN2 at NetSci 2026, Boston (Jun 2026)</li>
+          <li>CBeRa Forum 2026, Lisbon (Jun 2026)</li>
+          <li>NERCCS 2026, Rochester (Mar 2026)</li></ul></div></div>
+      </div>
+      <nav class="next" aria-label="More projects">
+        <a href="/projects/"><small>← Back</small><span>All projects</span></a>
+        <a href="/projects/schelling/" style="text-align:right"><small>Next project →</small><span>Social biases of LLM agents</span></a>
+      </nav>
+    </div>
+  </section>
+</section>

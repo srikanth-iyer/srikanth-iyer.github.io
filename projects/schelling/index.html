@@ -1,0 +1,84 @@
+---
+layout: default
+title: "Social biases of LLM agents · Srikanth Iyer"
+description: "Across nine open-weight LLMs, segregation in the Sakoda-Schelling model partially mirrors U.S. census data."
+nav: projects
+---
+<section class="view on" data-view="schelling" aria-label="Social biases of LLM agents">
+  <div class="crumbs"><a href="/">Home</a> / <a href="/projects/">Projects</a> / LLM agents</div>
+  <header class="page-head">
+    <span class="label">Research · LLM agents and social science</span>
+    <h1 class="two">Social biases of LLM agents <em>in the Sakoda-Schelling model</em></h1>
+    <p class="lede">As AI agents come to populate online spaces, what social biases do they carry? We study large language model (LLM) agents in the Sakoda-Schelling segregation model, where each agent is given a social identity and decides whether to move or stay. The social context an agent is given shapes segregation patterns that partially mirror real-world data such as the U.S. census.</p>
+    <div class="meta-row"><span class="chip">Social Sciences Experimental Lab, Binghamton</span><span class="chip">Python · llama.cpp · Docker</span><span class="chip">9 open-weight LLMs</span><span class="chip">3,221 U.S. counties</span></div>
+  </header>
+
+  <section class="chapter wide" aria-labelledby="h-play">
+    <div class="panel">
+      <h2 class="two" id="h-play">Press play, <em>then ask for less</em></h2>
+      <p class="lede" style="margin-top:14px">Each dot is a resident, and each looks at the 8 homes around it. Two rules:</p>
+      <ol class="rules">
+        <li>Each resident wants at least a set share of like neighbours (the first slider).</li>
+        <li>If too few of their neighbours are like them, they move to a random empty home.</li>
+      </ol>
+      <div class="lab">
+        <div class="lab-left"><span class="label story-label"><b>Try it</b>the classic Sakoda-Schelling model</span>
+        <div class="board"><canvas id="sch-board" role="img" aria-label="A grid of two groups of residents moving until they are content with their neighbours."></canvas></div></div>
+        <div class="controls">
+          <div class="legend"><span><i style="background:var(--group-a)"></i>Group A</span><span><i style="background:var(--group-b)"></i>Group B</span></div>
+          <label for="want"><span>Each resident wants at least <b id="want-val">30%</b> like neighbours</span><input type="range" id="want" min="0" max="80" step="5" value="30"></label>
+          <label for="empty"><span>Empty homes <b id="empty-val">10%</b></span><input type="range" id="empty" min="4" max="30" step="2" value="10"></label>
+          <div class="row">
+            <button class="btn primary" type="button" id="play-btn">Play</button>
+            <button class="btn" type="button" id="step-btn">One round</button>
+            <button class="btn" type="button" id="reset-btn">Shuffle the city</button>
+          </div>
+          <div class="gauges" aria-live="polite">
+            <div><b id="g-sim">0%</b><small>like neighbours</small></div>
+            <div><b id="g-sad">0%</b><small>unhappy</small></div>
+            <div><b id="g-round">0</b><small>rounds</small></div>
+          </div>
+          <canvas class="trend" id="sch-trend" aria-hidden="true"></canvas>
+          <p class="hint">Like neighbours, round by round</p>
+        </div>
+      </div>
+      <h3 class="try-head">Try this</h3>
+      <ol class="try">
+        <li>Press Play at 30%. Even a mild wish like this ends with most residents living among their own group.</li>
+        <li>Raise it above 60%. Ask for too much and some residents may never be content, so the city keeps churning.</li>
+        <li>Set it to 0%. Nobody minds who lives next door, so nobody moves.</li>
+      </ol>
+      <p class="refs">The Sakoda-Schelling model: James M. Sakoda, <a href="https://doi.org/10.1080/0022250X.1971.9989791" rel="noopener"><em>The checkerboard model of social interaction</em></a>, Journal of Mathematical Sociology 1(1), 119–132 (1971); Thomas C. Schelling, <a href="https://doi.org/10.1080/0022250X.1971.9989794" rel="noopener"><em>Dynamic models of segregation</em></a>, Journal of Mathematical Sociology 1(2), 143–186 (1971). To play with it more, try the version on <a href="https://www.complexity-explorables.org/explorables/t-schelling-plays-go/" rel="noopener">Complexity Explorables</a>.</p>
+    </div>
+  </section>
+
+  <section class="chapter wide" aria-labelledby="h-study">
+    <div class="panel">
+      <h2 class="two" id="h-study">Swap the rule <em>for a language model</em></h2>
+      <div class="split">
+        <ul class="facts">
+          <li><b>Residents:</b> LLM agents from nine open-weight models, each given a racial, ethnic, income or political identity</li>
+          <li><b>Decision:</b> move or stay, asked of the model at every turn, with exact choice probabilities read from token log-probabilities</li>
+          <li><b>Check:</b> the patterns are compared with census data for 3,221 U.S. counties, using the dissimilarity index</li>
+        </ul>
+        <div class="prose">
+          <p>In the classic Sakoda-Schelling model the choice to move comes from a fixed threshold, like the slider above. In ours, each resident is a language model. It is told who it is, sees its neighbourhood, and decides whether to move or stay.</p>
+          <p>The resulting segregation partially mirrors real U.S. census data and varies with the social context the agents are given. That is evidence of the predispositions AI agents carry as they come to populate online spaces.</p>
+          <p>I built the simulation framework: the protocol and its stopping rules, the agents and their prompts, and an interface that makes agents answer in a fixed format so their replies can be read reliably.</p>
+          <p>I also designed a method that computes an agent's exact choice probabilities, even when answers span several tokens, from the model's token log-probabilities. It takes 2 to 3 model calls per decision instead of 100 sampled replies, and matched a 486,000-reply sampled census across the nine models (correlation 0.999).</p>
+        </div>
+      </div>
+      <p class="lede result-note">In the paper we compare nine open-weight LLMs across six social contexts, over 10,000 simulation runs each, with census data for 3,221 U.S. counties. Results will follow once the paper is public.</p>
+      <div class="info">
+        <div class="col"><h2 class="two">The team</h2>
+        <div class="box"><p>Srikanth Iyer, Andreas Pape, Yixin Ren, Nency Dhameja, Christopher Zosh, Mohammad Mahinur Alam and Carl Lipo, with the Social Sciences Experimental Lab (Prof. Andreas Pape) at Binghamton University.</p></div></div>
+        <div class="col"><h2 class="two"><em>and where it's been</em></h2>
+        <div class="box"><ul><li>CCS 2026, Binghamton (Oct 2026), presented by Andreas Pape</li><li>NERCCS 2026, Rochester (Mar 2026), presented by Andreas Pape</li></ul></div></div>
+      </div>
+      <nav class="next" aria-label="More projects">
+        <a href="/projects/dct/"><small>← Previous project</small><span>Canalization and robustness in collective intelligence</span></a>
+        <a href="/projects/thinky/" style="text-align:right"><small>Next project →</small><span>thinky, open-source notes app</span></a>
+      </nav>
+    </div>
+  </section>
+</section>

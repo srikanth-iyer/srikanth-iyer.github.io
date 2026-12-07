@@ -77,462 +77,7 @@ function reserveQuoteSpace() {
 }
 reserveQuoteSpace();
 addEventListener("resize", reserveQuoteSpace);
-addEventListener("themechange", reserveQuoteSpace);          // switching versions changes the quote's font
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(reserveQuoteSpace);
-
-// ===================== Headlines assemble from pixels =====================
-// When a headline first comes into view it builds itself out of small square pixels, the way a
-// cellular automaton grows from a few seeds: a scatter of cells shows bits of the letters, and at
-// each step a hidden cell joins once two of its eight neighbours have (plus a few at random).
-// Sixteen steps over about a second and a half, so the build-up is easy to notice.
-// The real text is always in the page; only a mask over it changes. The Plain version keeps headlines still.
-function decode(el) {
-  if (el.dataset.done) return;
-  el.dataset.done = "1";                              // each headline plays once
-  if (still || root.dataset.look === "plain" || root.dataset.look === "folio") return;
-  const w = el.offsetWidth, h = el.offsetHeight;
-  if (!w || !h) return;
-  const fs = parseFloat(getComputedStyle(el).fontSize) || 32;
-  const C = Math.max(3, Math.round(fs / 11));         // pixel size, in step with the type size
-  const cols = Math.ceil(w / C), rows = Math.ceil(h / C);
-  const cv = document.createElement("canvas");
-  cv.width = cols * C; cv.height = rows * C;
-  const g = cv.getContext("2d");
-  g.fillStyle = "#000";                               // in a mask, any solid colour means "show"
-  let a = new Uint8Array(cols * rows);
-  for (let i = 0; i < a.length; i++) a[i] = Math.random() < 0.07 ? 1 : 0;   // the seed pixels
-  const s = el.style;
-  const clear = () => { s.webkitMaskImage = s.maskImage = ""; };
-  function show() {                                   // turn the cells into the headline's mask
-    g.clearRect(0, 0, cv.width, cv.height);
-    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) if (a[y * cols + x]) g.fillRect(x * C, y * C, C, C);
-    s.webkitMaskImage = s.maskImage = "url(" + cv.toDataURL() + ")";
-  }
-  function grow() {                                   // one step of the growth rule
-    const b = new Uint8Array(a.length);
-    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-      const i = y * cols + x;
-      if (a[i]) { b[i] = 1; continue; }               // a shown pixel stays
-      let n = 0;
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-        const yy = y + dy, xx = x + dx;
-        if ((dx || dy) && yy >= 0 && yy < rows && xx >= 0 && xx < cols) n += a[yy * cols + xx];
-      }
-      b[i] = n >= 3 || (n >= 1 && Math.random() < 0.2) || Math.random() < 0.02 ? 1 : 0;
-    }
-    a = b;
-  }
-  try {
-    s.webkitMaskRepeat = s.maskRepeat = "no-repeat";
-    s.webkitMaskPosition = s.maskPosition = "0 0";
-    s.webkitMaskSize = s.maskSize = cv.width + "px " + cv.height + "px";
-    show();
-  } catch (e) { clear(); return; }
-  let n = 0;
-  const tick = setInterval(() => {
-    try { grow(); n++; if (n < 16) { show(); return; } } catch (e) { /* fall through and show the headline */ }
-    clearInterval(tick); clear();                     // done: the whole headline, no mask
-  }, 95);
-}
-if (!still && "IntersectionObserver" in window) root.classList.add("pix");   // only then can headlines wait for their turn
-const decodeWatch = "IntersectionObserver" in window ? new IntersectionObserver((en) => en.forEach((e) => { if (e.isIntersecting) decode(e.target); }), { threshold: 0.4 }) : null;
-document.querySelectorAll("[data-decode]").forEach((el) => decodeWatch && decodeWatch.observe(el));
-
-// ===================== The Ripple background: rings that decide, then go dark =====================
-// The screen is covered by the grid of 12-pixel squares you see faintly behind everything.
-// Every ripple is a ring of 149 cells, the same circular lattice as the density
-// classification task (DCT) on the Projects page. Each cell is on or off, and fewer than half
-// start on. As the ring spreads out, every cell updates by the GKL rule: an off cell takes the
-// majority of itself and the cells 1 and 3 places to one side, an on cell looks the same
-// distance the other way. The ring works out that "off" is the majority, so its lit stretches
-// clump together, shrink and vanish: the ripple dies out because the ring computes that it should.
-// As on the DCT ring, each new step is drawn one square further out, and the last few steps stay
-// on screen behind it, so every ripple is a band of rings where time grows outward.
-// Each lit cell lights the grid squares its arc passes over, in a few fixed brightness steps.
-const ripple = (function () {
-  const cv = document.getElementById("ripple");
-  const g = cv.getContext("2d");
-  const SQ = 8;                  // square size in CSS pixels: the same as the grid lines
-  const N = 149;                 // cells in every ring, as in the DCT ring
-  const LEVELS = 4;              // how many brightness steps a square can show
-  const RATE = 1 / 30;           // rings update 30 times a second, whatever the screen's frame rate
-  const MAX_RINGS = 24;          // the oldest ring goes when there are too many
-  const ROWS = 7;                // how many past steps each ripple keeps on screen, newest outermost
-  const rings = [];              // each: centre x, y, past steps (newest first), age, life, brightness
-  let paused = still, active = true, colour = "#16c47f", alpha = 0.24, palette = [colour];
-  let clock = 0, last = performance.now(), nextRain = 1.2, dirty = true;
-
-  function size() {                           // match the canvas to the window
-    const dpr = Math.min(2, devicePixelRatio || 1);
-    cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr);
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  }
-  function colours() {                        // the theme's green, read from the stylesheet
-    colour = cssVar("--wave") || colour;
-    const list = (cssVar("--waves") || "").split(",").map((x) => x.trim()).filter(Boolean);
-    palette = list.length ? list : [colour];   // each ripple takes one of these colours
-    alpha = parseFloat(cssVar("--wave-alpha")) || alpha;
-  }
-  // Start a ring at a point. "share" is the fraction of cells that start on (always under half).
-  function ring(px, py, share, life, bright) {
-    const cells = new Uint8Array(N);
-    let on = Math.round(share * N);
-    while (on > 0) { const i = (Math.random() * N) | 0; if (!cells[i]) { cells[i] = 1; on--; } }   // exactly that many, at random places
-    rings.push({ x: px, y: py, hist: [cells], age: 0, life, bright, c: (Math.random() * 16) | 0 });   // c picks the ripple's colour
-    if (rings.length > MAX_RINGS) rings.shift();
-    dirty = true;
-  }
-  function gkl(a) {                           // one step of the GKL rule around the ring (it wraps, so it is a circle)
-    const o = new Uint8Array(N), at = (i) => a[(i + N) % N];
-    for (let i = 0; i < N; i++) {
-      const s = a[i] ? a[i] + at(i + 1) + at(i + 3) : a[i] + at(i - 1) + at(i - 3);
-      o[i] = s >= 2 ? 1 : 0;                  // majority of three
-    }
-    return o;
-  }
-  function step() {                           // every ring takes one GKL step; the new step is drawn one square further out
-    for (let k = rings.length - 1; k >= 0; k--) {
-      const r = rings[k];
-      r.age++;
-      r.hist.unshift(gkl(r.hist[0]));         // newest step first
-      if (r.hist.length > ROWS) r.hist.pop(); // forget steps older than the band
-      const lit = r.hist.some((row) => row.some((v) => v));
-      if (r.age >= r.life || !lit) rings.splice(k, 1);   // every kept step all off, or too old: the ripple is gone
-    }
-    dirty = true;
-  }
-  function draw() {
-    dirty = false;
-    g.clearRect(0, 0, innerWidth, innerHeight);
-    if (!rings.length) return;
-    const mid = innerWidth / 2, half = Math.min(520, innerWidth * 0.34);
-    const lit = new Map();                    // each grid square once, at the brightest step that reaches it
-    for (const r of rings) {
-      const fade = r.bright * (1 - Math.pow(r.age / r.life, 1.4));   // stays strong at first, then drops off quickly
-      r.hist.forEach((row, j) => {            // j = 0 is the newest step, on the outside
-        const radius = SQ * (2 + r.age - j); // one square further out per step, as on the DCT ring
-        const rowFade = fade * Math.pow(1 - j / ROWS, 1.5);   // older steps, further in, fall away fast
-        const parts = Math.max(1, Math.ceil((2 * Math.PI * radius) / N / (SQ * 0.7)));   // samples per cell, so its arc has no gaps
-        for (let i = 0; i < N; i++) {
-          if (!row[i]) continue;
-          for (let p = 0; p < parts; p++) {
-            const a = ((i + (p + 0.5) / parts) / N) * Math.PI * 2;
-            const x = Math.floor((r.x + radius * Math.cos(a)) / SQ), y = Math.floor((r.y + radius * Math.sin(a)) / SQ);
-            const v = Math.abs(x * SQ + SQ / 2 - mid) < half ? rowFade * 0.55 : rowFade;   // quieter behind the reading column
-            const L = Math.min(LEVELS, Math.ceil(v * LEVELS));
-            const key = x * 65536 + y, cur = lit.get(key) || 0;
-            if (L > 0 && (cur >> 4) < L) lit.set(key, (L << 4) | r.c);   // brightness and colour together
-          }
-        }
-      });
-    }
-    const paths = new Map();                  // one path per colour and brightness step: few draw calls, crisp squares
-    lit.forEach((v, key) => {
-      const x = Math.floor(key / 65536), y = key - x * 65536, L = v >> 4, c = (v & 15) % palette.length;
-      const k = c * 8 + L;
-      if (!paths.has(k)) paths.set(k, new Path2D());
-      paths.get(k).rect(x * SQ + 1, y * SQ + 1, SQ - 1, SQ - 1);
-    });
-    paths.forEach((path, k) => { g.fillStyle = palette[k >> 3]; g.globalAlpha = (alpha * (k & 7)) / LEVELS; g.fill(path); });
-    g.globalAlpha = 1;
-  }
-  function loop(now) {
-    const dt = Math.min(0.1, (now - last) / 1000); last = now;
-    if (active && !paused && !document.hidden) {
-      clock += dt;
-      while (clock >= RATE) {                 // fixed steps keep the speed the same on every screen
-        clock -= RATE; nextRain -= RATE;
-        step();
-      }
-      if (dirty) draw();                      // redraw only when a ring has moved
-    }
-    requestAnimationFrame(loop);
-  }
-  size(); colours();
-  addEventListener("resize", () => { size(); draw(); });
-  addEventListener("themechange", () => { colours(); draw(); });
-  darkQuery.addEventListener?.("change", () => { colours(); draw(); });
-  if (!still) requestAnimationFrame(loop);
-
-  // A tap on the empty background starts a big ring from that spot. A tap on a page link starts a small one.
-  // Moving the mouse leaves a faint trail of tiny rings. Taps on text, pictures and controls do nothing.
-  const CONTENT = "a, button, input, textarea, label, canvas, img, p, li, h1, h2, h3, small, figure, .panel, .tile, .card, .box, .bar, .chip";
-  addEventListener("pointerdown", (e) => {
-    if (still || paused || !active) return;
-    const t = e.target.closest ? e.target : null;
-    if (t && t.closest("[data-go]")) ring(e.clientX, e.clientY, 0.40, 30, 0.85);
-    else if (!t || !t.closest(CONTENT) || t.closest(".portrait")) ring(e.clientX, e.clientY, 0.42, 40, 1);   // the photo counts as background
-  });
-  let lastWake = 0;
-  addEventListener("pointermove", (e) => {
-    if (still || paused || !active || e.pointerType !== "mouse" || e.timeStamp - lastWake < 140) return;
-    lastWake = e.timeStamp; ring(e.clientX, e.clientY, 0.36, 12, 0.45);
-  }, { passive: true });
-
-  function setPaused(v) { paused = v; }
-  function setActive(v) { active = v; if (!v) { rings.length = 0; g.clearRect(0, 0, innerWidth, innerHeight); } else { colours(); } }
-  return { setPaused, setActive };
-})();
-
-// ===================== The living ink, written in letters (WebGL) =====================
-// The page is divided into small cells, like a sheet of typewriter paper. Under it, the same slow
-// marbled ink as before drifts along; each cell prints one character whose weight follows how
-// much ink is under it: nothing where the paper is clean, light dots at the edges of the ink,
-// heavier letters where it pools. Now and then a single letter changes, so the field feels alive.
-const ink = (function () {
-  const cv = document.getElementById("ink");
-  const gl = cv.getContext("webgl", { premultipliedAlpha: false, antialias: false });
-  let paused = still, active = false, t = 0, last = performance.now();
-  if (!gl) return { setPaused() {}, setActive() {} };
-
-  // the characters, from lightest to heaviest (index 0 is a blank cell)
-  const RAMP = [" ", "·", ".", ":", "-", "~", "=", "+", "i", "c", "o", "x", "a", "e", "s", "k", "w", "m", "%", "#", "&", "@"];
-  const CELL_W = 11, CELL_H = 18;                     // one cell's size in CSS pixels
-
-  const vs = "attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }";
-  const fs = `
-  #ifdef GL_FRAGMENT_PRECISION_HIGH
-  precision highp float;
-  #else
-  precision mediump float;
-  #endif
-  uniform vec2 res; uniform float time; uniform vec3 inkA, inkB, paper; uniform float alpha;
-  uniform vec2 cell; uniform float glyphs; uniform sampler2D atlas; uniform float dark;
-  float hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
-  float noise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f*f*(3.-2.*f);
-    return mix(mix(hash(i), hash(i+vec2(1,0)), u.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), u.x), u.y); }
-  float fbm(vec2 p){ float v = 0., a = .5; for (int i = 0; i < 5; i++){ v += a*noise(p); p = p*2.03 + vec2(1.7, 9.2); a *= .5; } return v; }
-  void main(){
-    vec2 px = vec2(gl_FragCoord.x, res.y - gl_FragCoord.y);   // pixel position, counted from the top left
-    vec2 id = floor(px / cell);                                // which cell this pixel is in
-    vec2 local = fract(px / cell);                             // where in that cell (0 to 1)
-    vec2 uv = (id + .5) * cell / res; uv.y = 1. - uv.y;        // the cell's centre, in screen units
-    vec2 p = uv * vec2(res.x/res.y, 1.) * 2.2;
-    // the same slow, marbled ink as the first version, sampled once per cell
-    vec2 q = vec2(fbm(p + vec2(0., time*.020)), fbm(p + vec2(5.2, 1.3) - time*.015));
-    vec2 r = vec2(fbm(p + 3.5*q + vec2(1.7, 9.2) + time*.030), fbm(p + 3.5*q + vec2(8.3, 2.8) - time*.025));
-    float n = fbm(p + 3.*r);
-    float body = smoothstep(.40, .80, n);                     // where the ink pools
-    float edge = 1. - smoothstep(.0, .05, abs(n - .6));        // the rim of a pool
-    float calm = .35 + .65 * smoothstep(.15, .5, abs(uv.x - .5));   // quieter behind the reading column
-    float v = clamp((smoothstep(.42, .88, n) * .85 + edge * .22) * calm, 0., .999);   // how heavy a letter goes here
-    // now and then one letter steps up or down, each cell on its own clock
-    float tick = floor(time * .7 + hash(id) * 37.);
-    float jit = hash(id + tick * 1.37);
-    float g = floor(v * glyphs) + (jit > .94 ? 1. : 0.) - (jit < .03 ? 1. : 0.);
-    g = clamp(g, 0., glyphs - 1.);
-    float cover = texture2D(atlas, vec2((g + local.x) / glyphs, local.y)).a;   // the letter's shape from the atlas
-    vec3 col = mix(inkA, inkB, smoothstep(.3, .9, length(q)) * .6);
-    float wash = body * alpha * .25 * calm;                     // a faint stain of ink behind the letters
-    float lit = cover * clamp((.2 + v) * alpha * (1.7 - dark * .5), 0., .42);
-    vec3 c = mix(paper, col, wash);
-    gl_FragColor = vec4(mix(c, col, lit), 1.);
-  }`;
-  function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; }
-  const pr = gl.createProgram();
-  gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr);
-  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return { setPaused() {}, setActive() {} };
-  gl.useProgram(pr);
-  const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-  const loc = gl.getAttribLocation(pr, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-  const U = (n) => gl.getUniformLocation(pr, n);
-  const uRes = U("res"), uTime = U("time"), uA = U("inkA"), uB = U("inkB"), uPaper = U("paper"), uAlpha = U("alpha");
-  const uCell = U("cell"), uGlyphs = U("glyphs"), uAtlas = U("atlas"), uDark = U("dark");
-
-  // The atlas: every character of the ramp drawn once, side by side, on a strip the GPU can read.
-  const tex = gl.createTexture();
-  let scale = 1;
-  function buildAtlas() {
-    const w = Math.round(CELL_W * scale), h = Math.round(CELL_H * scale);
-    const a = document.createElement("canvas"); a.width = w * RAMP.length; a.height = h;
-    const g = a.getContext("2d");
-    g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle";
-    g.font = `400 ${Math.round(12 * scale)}px ${cssVar("--mono") || "monospace"}`;
-    RAMP.forEach((ch, i) => g.fillText(ch, i * w + w / 2, h / 2 + scale));
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, a);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.uniform1i(uAtlas, 0); gl.uniform1f(uGlyphs, RAMP.length);
-    gl.uniform2f(uCell, w, h);
-  }
-
-  const rgb = (hex) => { const h = hex.replace("#", ""); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255); };
-  function colours() {                                // the theme's colours, read from the stylesheet
-    if (!cssVar("--ink-a")) return;                    // only the Ink version defines its inks
-    gl.uniform3fv(uA, rgb(cssVar("--ink-a"))); gl.uniform3fv(uB, rgb(cssVar("--ink-b")));
-    const paperRgb = rgb(cssVar("--bg"));
-    gl.uniform3fv(uPaper, paperRgb); gl.uniform1f(uAlpha, parseFloat(cssVar("--ink-alpha")) || .16);
-    gl.uniform1f(uDark, paperRgb[0] + paperRgb[1] + paperRgb[2] < 1.5 ? 1 : 0);   // dark paper: letters a little softer
-  }
-  function size() {                                   // drawn at full sharpness so the letters stay crisp
-    scale = Math.min(2, devicePixelRatio || 1);
-    cv.width = Math.round(innerWidth * scale); cv.height = Math.round(innerHeight * scale);
-    gl.viewport(0, 0, cv.width, cv.height); gl.uniform2f(uRes, cv.width, cv.height);
-    buildAtlas();
-  }
-  function draw() { gl.uniform1f(uTime, t); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
-  function loop(now) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    if (active && !paused && !document.hidden) { t += dt; draw(); }
-    requestAnimationFrame(loop);
-  }
-  size(); colours(); t = 40;
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { buildAtlas(); if (active) draw(); });   // redraw once the typewriter font arrives
-  addEventListener("resize", () => { if (active) { size(); draw(); } });
-  addEventListener("themechange", () => { if (active) { colours(); draw(); } });
-  darkQuery.addEventListener?.("change", () => { if (active) { colours(); draw(); } });
-  if (!still) requestAnimationFrame(loop);
-
-  function setPaused(v) { paused = v; }
-  function setActive(v) { active = v; if (v) { size(); colours(); draw(); } }
-  return { setPaused, setActive };
-})();
-
-// ===================== Early Ink: the living ink clouds (WebGL) =====================
-// Slowly drifting ink clouds made from warped noise, in two inks. A tap on the empty
-// background drops fresh ink that blooms outward as a ring, then settles back into the clouds.
-const ink2 = (function () {
-  const cv = document.getElementById("ink2");
-  const gl = cv.getContext("webgl", { premultipliedAlpha: false, antialias: false });
-  let paused = still, active = false, t = 0, last = performance.now();
-  let rain = 1.2;                                     // seconds until a ripple starts on its own
-  const drops = [];                                   // up to 6 recent ink drops: x, y, start time
-  if (!gl) return { setPaused() {}, setActive() {} };
-
-  const vs = "attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }";
-  const fs = `
-  #ifdef GL_FRAGMENT_PRECISION_HIGH
-  precision highp float;
-  #else
-  precision mediump float;
-  #endif
-  uniform vec2 res; uniform float time; uniform vec3 inkA, inkB, paper; uniform float alpha;
-  uniform vec4 drop[6]; uniform vec2 css;
-  float hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
-  float noise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f*f*(3.-2.*f);
-    return mix(mix(hash(i), hash(i+vec2(1,0)), u.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), u.x), u.y); }
-  float fbm(vec2 p){ float v = 0., a = .5; for (int i = 0; i < 5; i++){ v += a*noise(p); p = p*2.03 + vec2(1.7, 9.2); a *= .5; } return v; }
-  float fbm3(vec2 p){ float v = 0., a = .5; for (int i = 0; i < 3; i++){ v += a*noise(p); p = p*2.03 + vec2(1.7, 9.2); a *= .5; } return v / .875; }   // fewer layers: softer, blurrier clouds
-  void main(){
-    vec2 uv = gl_FragCoord.xy / res; vec2 p = uv * vec2(res.x/res.y, 1.) * 2.2;
-    float fresh = 0.;
-    const float LIFE = 3.6, SPEED = 160., BAND = .6;   // seconds a ripple lives, its speed in pixels a second, how long a step stays
-    for (int i = 0; i < 6; i++){                      // each drop sends out a smooth DCT-style ripple
-      vec4 d = drop[i]; float age = d.z;           // x, y, age in seconds, seed (0 = no ripple)
-      if (d.w > 0. && age < LIFE){
-        vec2 dv = (uv - d.xy) * css; float s = length(dv) / SPEED;   // s: when the step now at this spot was made
-        float back = age - s;                         // how long ago that step was made
-        if (back > 0. && back < BAND){
-          float th = atan(dv.y, dv.x);
-          float n = fbm(vec2(cos(th), sin(th)) * 2.6 + vec2(d.w * 9.1 + s * .35, d.w * 5.3));   // which stretches of the ring are lit
-          float share = mix(.47, 1.02, clamp(s / (LIFE * .85), 0., 1.));   // by the end no stretch is lit: the ripple dies out   // fewer lit as the ring decides "off"
-          float on = smoothstep(share - .05, share + .05, n);
-          float row = (1. - back / BAND) * smoothstep(0., .05, back);   // newest step brightest, older ones fade
-          float v = on * row * pow(1. - age / LIFE, 1.2);
-          p += normalize(dv + 1e-4) * v * .05;
-          fresh += v;
-        }
-      }
-    }
-    vec2 q = vec2(fbm(p + vec2(0., time*.020)), fbm(p + vec2(5.2, 1.3) - time*.015));   // the first version: slow, marbled ink
-    vec2 r = vec2(fbm(p + 3.5*q + vec2(1.7, 9.2) + time*.030), fbm(p + 3.5*q + vec2(8.3, 2.8) - time*.025));
-    float n = fbm(p + 3.*r);
-    float body = smoothstep(.42, .78, n);                       // where the ink pools
-    float edge = smoothstep(.0, .05, abs(n - .6)); edge = 1. - edge;   // darker rim, like watercolour drying
-    vec3 col = mix(inkA, inkB, smoothstep(.3, .9, length(q)) * .55);
-    col = mix(col, inkB, clamp(fresh, 0., 1.));
-    float a = (body * .85 + edge * .35) * alpha + clamp(fresh, 0., 1.) * alpha * 1.4;
-    float calm = .55 + .45 * smoothstep(.15, .5, abs(uv.x - .5));   // quieter behind the reading column
-    gl_FragColor = vec4(mix(paper, col, clamp(a * calm, 0., 1.)), 1.);
-  }`;
-  function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; }
-  const pr = gl.createProgram();
-  gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr);
-  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return { setPaused() {}, setActive() {} };
-  gl.useProgram(pr);
-  const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-  const loc = gl.getAttribLocation(pr, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-  const U = (n) => gl.getUniformLocation(pr, n);
-  const uRes = U("res"), uTime = U("time"), uA = U("inkA"), uB = U("inkB"), uPaper = U("paper"), uAlpha = U("alpha"), uDrop = U("drop"), uCss = U("css");
-
-  const rgb = (hex) => { const h = hex.replace("#", ""); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255); };
-  function colours() {                                // the theme's colours, read from the stylesheet
-    if (!cssVar("--ink-a")) return;                    // only the Ink version defines its inks
-    gl.uniform3fv(uA, rgb(cssVar("--ink-a"))); gl.uniform3fv(uB, rgb(cssVar("--ink-b")));
-    gl.uniform3fv(uPaper, rgb(cssVar("--bg"))); gl.uniform1f(uAlpha, parseFloat(cssVar("--ink-alpha")) || .16);
-  }
-  function size() {                                   // drawn at half size: the ink is soft, so nobody sees the difference
-    const s = 0.5 * Math.min(2, devicePixelRatio || 1);
-    cv.width = Math.round(innerWidth * s); cv.height = Math.round(innerHeight * s);
-    gl.viewport(0, 0, cv.width, cv.height); gl.uniform2f(uRes, cv.width, cv.height); gl.uniform2f(uCss, innerWidth, innerHeight);
-  }
-  function draw() {
-    gl.uniform1f(uTime, t);
-    const flat = new Float32Array(24);
-    drops.slice(-6).forEach((d, i) => flat.set([d.x, d.y, t - d.t, 0.1 + ((d.t * 7.31) % 1) * 0.9], i * 4));   // age and a small seed per ripple
-    gl.uniform4fv(uDrop, flat);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-  }
-  function loop(now) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    if (active && !paused && !document.hidden) {
-      t += dt;   // no ripples start on their own any more
-      if (rain <= 0) {                                // now and then a ripple starts somewhere on its own
-        drops.push({ x: Math.random(), y: Math.random(), t }); if (drops.length > 6) drops.shift();
-        rain = 5 + Math.random() * 4;
-      }
-      draw();
-    }
-    requestAnimationFrame(loop);
-  }
-  size(); colours(); t = 40;
-  addEventListener("resize", () => { if (active) { size(); draw(); } });
-  addEventListener("themechange", () => { if (active) { colours(); draw(); } });
-  darkQuery.addEventListener?.("change", () => { if (active) { colours(); draw(); } });
-  if (!still) requestAnimationFrame(loop);
-
-  // a tap on empty background (not on text, a picture or a control) drops ink there
-  const CONTENT = "a, button, input, textarea, label, canvas, img, p, li, h1, h2, h3, small, figure, .panel, .tile, .card, .box, .bar, .chip";
-  function setPaused(v) { paused = v; }
-  function setActive(v) { active = v; if (v) { size(); colours(); draw(); } }
-  return { setPaused, setActive };
-})();
-
-// ===================== Two versions on one page =====================
-// The tabs at the bottom left switch the whole page between Ripple, Ink and Plain. Only the chosen
-// background runs (Plain has none). The pause button pauses whichever one is showing.
-const pauseBtn = document.getElementById("pause");
-if (still) { pauseBtn.hidden = true; }
-let motionPaused = still;
-const currentLook = () => (root.dataset.layout === "lean" ? ("v2" in root.dataset ? "lean2" : "lean") : root.dataset.look === "ink" && root.dataset.era ? root.dataset.era : ["ink", "plain", "folio"].includes(root.dataset.look) ? root.dataset.look : "ripple");
-function syncPause() {                                 // the pause button names the background you can see
-  const what = ["ink", "early", "first"].includes(currentLook()) ? "the ink" : "the ripples";
-  pauseBtn.setAttribute("aria-pressed", String(motionPaused));
-  pauseBtn.querySelector(".txt").textContent = (motionPaused ? "Play " : "Pause ") + what;
-  pauseBtn.firstElementChild.textContent = motionPaused ? "▶" : "❚❚";
-}
-function setMotion(v) { motionPaused = v; ripple.setPaused(v); ink.setPaused(v); ink2.setPaused(v); syncPause(); }
-function setLook(name, remember) {
-  if (name === "early" || name === "first") name = "ink";   // the old Ink tabs are gone, so they open today's Ink
-  const lean = name === "lean" || name === "lean2";   // V87: the Lean tab is Plain's look with the new home layout
-  root.dataset.look = lean ? "plain" : name;
-  if (lean) root.dataset.layout = "lean"; else delete root.dataset.layout;
-  if (name === "lean2") root.dataset.v2 = ""; else delete root.dataset.v2;   // V88: Lean 2 adds its changes on top
-  delete root.dataset.era;
-  ripple.setActive(name === "ripple"); ink.setActive(name === "ink"); ink2.setActive(false);
-  document.querySelectorAll(".looks button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.look === name)));
-  syncPause();
-  dispatchEvent(new Event("themechange"));             // the drawings on the page redraw in this version's colours
-  dispatchEvent(new Event("resize"));                  // V88: pictures that changed size redraw at their new size
-  if (remember) { try { localStorage.setItem("look", name); } catch (e) { /* private window: just don't remember */ } }
-}
-pauseBtn.addEventListener("click", () => setMotion(!motionPaused));
-document.querySelectorAll(".looks button").forEach((b) => b.addEventListener("click", () => setLook(b.dataset.look, true)));
-setLook(currentLook(), false);
-
 
 // ===================== The 149-cell ring (density classification) =====================
 // Each cell is black or white and sees only a few neighbours. Each new time step is drawn
@@ -589,23 +134,25 @@ window.makeRing = function (canvas, opts = {}) {
     const ang = Math.atan2(e.clientY - b.top - b.height / 2, e.clientX - b.left - b.width / 2) + Math.PI / 2;
     const i0 = Math.round(((ang + Math.PI * 2) % (Math.PI * 2)) / ((Math.PI * 2) / N));
     for (let k = -6; k <= 6; k++) { const j = (((i0 + k) % N) + N) % N; cells[j] ^= 1; flash[j] = 1; }
-    history[0] = cells.slice(); if (still) draw();
+    history[0] = cells.slice(); if (still || !running) draw();
   });
-  let visible = true, last = 0;
+  let visible = true, last = 0, running = !opts.hover, raf = 0;
   if ("IntersectionObserver" in window) new IntersectionObserver((en) => { visible = en[0].isIntersecting; }).observe(canvas);
-  function loop(ms) { if (visible) { if (!still && ms - last > (opts.speed || 110)) { step(); last = ms; } draw(); } requestAnimationFrame(loop); }
-  reseed(); if (still) for (let k = 0; k < HIST; k++) step();
-  addEventListener("themechange", draw); addEventListener("resize", draw); requestAnimationFrame(loop);
-  return { setMode(m) { mode = m; }, reseed() { reseed(); if (still) for (let k = 0; k < HIST; k++) step(); } };
+  function loop(ms) { raf = 0; if (visible) { if (!still && running && ms - last > (opts.speed || 110)) { step(); last = ms; } draw(); } if (running) raf = requestAnimationFrame(loop); }
+  reseed(); if (still || opts.hover) for (let k = 0; k < HIST; k++) step();   // a still or resting ring shows a full picture
+  addEventListener("themechange", draw); addEventListener("resize", draw); draw(); raf = requestAnimationFrame(loop);
+  if (opts.hover) whileActive(opts.hover, () => { if (still) return; running = true; if (!raf) raf = requestAnimationFrame(loop); }, () => { running = false; });
+  return { setMode(m) { mode = m; }, reseed() { reseed(); if (still) for (let k = 0; k < HIST; k++) step(); draw(); },
+    pause(v) { running = !v; if (running && !raf) raf = requestAnimationFrame(loop); } };
 };
 
-// ===================== A small, live Schelling model =====================
+// ===================== A small, live Sakoda-Schelling model =====================
 // Two groups on a grid with some empty homes. A resident is unhappy when fewer than `want`
 // of their neighbours are like them, and unhappy residents move to a random empty home.
 window.makeSchelling = function (canvas, opts = {}) {
   const g = canvas.getContext("2d");
   let S = opts.size || 40, want = opts.want ?? 0.3, empty = opts.empty ?? 0.1;
-  let grid, round = 0, calm = 0, playing = !still;
+  let grid, round = 0, calm = 0, playing = !still && !opts.hover && !opts.paused, raf = 0;
   function reset() { grid = new Int8Array(S * S).map(() => { const r = Math.random(); return r < empty ? -1 : r < empty + (1 - empty) / 2 ? 0 : 1; }); round = 0; calm = 0; report(); }
   function neighbours(i) {                            // like and total neighbours among the 8 around, wrapping at edges
     const x = i % S, y = (i / S) | 0, me = grid[i]; let same = 0, all = 0;
@@ -645,6 +192,7 @@ window.makeSchelling = function (canvas, opts = {}) {
   let visible = true, last = 0, wait = 0;
   if ("IntersectionObserver" in window) new IntersectionObserver((en) => { visible = en[0].isIntersecting; }).observe(canvas);
   function loop(ms) {
+    raf = 0;
     if (visible && playing && ms - last > (opts.speed || 140)) {
       last = ms;
       if (calm > 0 && opts.loop) { if (++wait > 18) { wait = 0; reset(); } }   // tile mode: rest, then start over
@@ -652,10 +200,15 @@ window.makeSchelling = function (canvas, opts = {}) {
       else if (opts.onSettle) { playing = false; opts.onSettle(); }
       draw();
     } else if (visible && !playing) draw();
-    requestAnimationFrame(loop);
+    if (!opts.hover || playing) raf = requestAnimationFrame(loop);   // a resting tile stops asking for frames
   }
-  reset(); if (still) for (let k = 0; k < 60 && step() > 0; k++);
-  draw(); addEventListener("themechange", draw); addEventListener("resize", draw); requestAnimationFrame(loop);
+  reset(); if (still || opts.hover) for (let k = 0; k < 60 && step() > 0; k++);   // a still or resting city shows a sorted picture
+  draw(); addEventListener("themechange", draw); addEventListener("resize", draw); if (!opts.hover) raf = requestAnimationFrame(loop);
+  if (opts.hover) whileActive(opts.hover, () => {
+    if (still || playing) return;
+    if (calm) reset();                                // a settled city starts again from a fresh shuffle
+    playing = true; if (!raf) raf = requestAnimationFrame(loop);
+  }, () => { playing = false; });
   return {
     play() { playing = true; }, pause() { playing = false; }, get playing() { return playing; },
     step() { step(); draw(); }, reset() { reset(); draw(); },
@@ -663,74 +216,33 @@ window.makeSchelling = function (canvas, opts = {}) {
   };
 };
 
-// Live pictures on the project tiles
-makeRing(document.getElementById("home-ring"), { history: 30, speed: 130 });
-makeRing(document.getElementById("lean-ring"), { history: 30, speed: 130 });                       // V87 Lean tile
-makeSchelling(document.getElementById("lean-schelling"), { size: 36, want: 0.4, loop: true, speed: 260 });   // V87 Lean tile
-(() => {                                                // V87: reuse the round photo and thinky icon already on the page
-  const photo = document.querySelector('.portrait img[data-p="round"]'), mine = document.querySelector(".ln-photo");
-  if (photo && mine) mine.src = photo.src;
-  const logo = document.querySelector(".tile h3 .tlogo"), icon = document.querySelector(".ln-ico-thinky");
-  if (logo && icon) icon.src = logo.src;
-})();
-(() => {                                                // V90: the photo shape switch
-  const face = document.querySelector(".ln-face");      // the box with the photo and the switch
-  if (!face) return;
-  const btns = [...face.querySelectorAll(".ln-shape button")];
-  btns.forEach((b) => b.addEventListener("click", () => {
-    face.dataset.shape = b.dataset.shape;                // the CSS reads this to pick normal or round
-    btns.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));   // only the tapped one is on
-  }));
-})();
-(() => {                                                // V88: Lean 2 extras
-  const shot = document.querySelector('.pl-gallery a[href="#thinky"] img'), mine = document.querySelector(".ln-shot-thinky");
-  if (shot && mine) mine.src = shot.src;                // thinky's screenshot becomes its tile picture
-})();
-makeRing(document.getElementById("proj-ring"), { history: 30, speed: 130 });
-makeSchelling(document.getElementById("home-schelling"), { size: 36, want: 0.4, loop: true, speed: 260 });
-makeSchelling(document.getElementById("proj-schelling"), { size: 36, want: 0.4, loop: true, speed: 260 });
-makeRing(document.getElementById("feat-ring"), { history: 30, speed: 130 });
-makeRing(document.getElementById("case-ring"), { history: 30, speed: 130 });
-makeSchelling(document.getElementById("feat-schelling"), { size: 36, want: 0.4, loop: true, speed: 260 });
-makeSchelling(document.getElementById("case-schelling"), { size: 36, want: 0.4, loop: true, speed: 260 });
-["gal", "sc", "ix"].forEach((k) => {                                   // the portfolio layouts' live pictures
-  makeRing(document.getElementById(k + "-ring"), { history: 30, speed: 130 });
-  makeSchelling(document.getElementById(k + "-schelling"), { size: 36, want: 0.4, loop: true, speed: 260 });
-});
-
-// ---------- Projects page: a preview-only switch between three layouts ----------
-(function () {
-  const view = document.querySelector('[data-view="projects"]');
-  const buttons = view.querySelectorAll(".layouts button");
-  function show(name) {
-    view.dataset.layout = name;                                        // the CSS shows the matching layout
-    buttons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.layout === name)));
-    dispatchEvent(new Event("resize"));                                // let the live pictures size themselves
-  }
-  buttons.forEach((b) => b.addEventListener("click", () => show(b.dataset.layout)));
-  show("gallery");
-  // Index layout: the preview follows the pointer and shows the hovered project's picture
-  const peekBox = view.querySelector(".ix-peek");
-  view.querySelectorAll(".ix li").forEach((li) => {
-    li.addEventListener("mouseenter", (e) => { peekBox.style.left = e.clientX + 24 + "px"; peekBox.style.top = e.clientY - 110 + "px"; peekBox.dataset.show = li.dataset.p; dispatchEvent(new Event("resize")); });
-    li.addEventListener("mouseleave", () => { delete peekBox.dataset.show; });
-  });
-  view.querySelector(".ix").addEventListener("mousemove", (e) => {
-    peekBox.style.left = e.clientX + 24 + "px";                         // a little to the right of the pointer
-    peekBox.style.top = e.clientY - 110 + "px";                         // and centred on it vertically
-  });
-  // the type filter above the list: hide the rows that don't match
-  const fb = view.querySelectorAll(".filters button");
-  fb.forEach((b) => b.addEventListener("click", () => {
-    fb.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-    view.querySelectorAll(".plist li").forEach((li) => { li.hidden = b.dataset.f !== "all" && li.dataset.type !== b.dataset.f; });
-  }));
-})();
+// Live pictures on the project tiles (home and Projects). They hold still and move only while the
+// pointer is on the tile or it has keyboard focus, so nothing on the page moves on its own (WCAG 2.2.2).
+function whileActive(el, on, off) {
+  let hover = false, focus = false;
+  const set = () => (hover || focus ? on() : off());
+  el.addEventListener("pointerenter", () => { hover = true; set(); });
+  el.addEventListener("pointerleave", () => { hover = false; set(); });
+  el.addEventListener("focusin", () => { focus = el.matches(":focus-visible"); set(); });   // keyboard focus only, not the focus a click leaves behind
+  el.addEventListener("focusout", () => { focus = false; set(); });
+}
+["lean-ring", "gal-ring"].forEach((id) => { const c = document.getElementById(id); if (c) makeRing(c, { history: 30, speed: 130, hover: c.closest("a") }); });
+["lean-schelling", "gal-schelling"].forEach((id) => { const c = document.getElementById(id); if (c) makeSchelling(c, { size: 36, want: 0.4, loop: true, speed: 260, hover: c.closest("a") }); });
 
 // ---------- DCT page: the step on screen sets the ring's rule and noise ----------
 (function () {
+  if (!document.getElementById("dct-ring")) return;   // not the DCT page
   const MODES = { 1: { rule: "GKL", noise: 0 }, 2: { rule: "majority", noise: 0.01 }, 3: { rule: "GKL", noise: 0.01 } };
   const story = makeRing(document.getElementById("dct-ring"), { interactive: true, onDensity: (p) => (document.getElementById("r-dens").textContent = p + "%") });
+  // The ring moves on its own, so it gets a pause (WCAG 2.2.2). With reduced motion it never moves and needs none.
+  const pause = document.getElementById("ring-pause");
+  if (!still) {
+    pause.hidden = false;
+    pause.addEventListener("click", () => {
+      const stop = pause.textContent.startsWith("Pause");
+      story.pause(stop); pause.textContent = (stop ? "Play" : "Pause") + " the ring";
+    });
+  }
   let chapter = 1;
   function setChapter(n) {
     if (n === chapter) return; chapter = n; story.setMode(MODES[n]);
@@ -747,43 +259,38 @@ makeSchelling(document.getElementById("case-schelling"), { size: 36, want: 0.4, 
   document.querySelectorAll(".step").forEach((s) => io.observe(s));
 })();
 
-// ---------- Schelling page: the model you can play with ----------
+// ---------- Sakoda-Schelling page: the model you can play with ----------
 (function () {
   const $ = (id) => document.getElementById(id), pct = (x) => Math.round(x * 100) + "%", playBtn = $("play-btn");
+  if (!playBtn) return;                               // not the Sakoda-Schelling page
+  // The trend line: share of like neighbours after each round, drawn from 40% (a fresh shuffle is about 50%) to 100%
+  const trend = $("sch-trend"), seen = [];
+  function drawTrend() {
+    const dpr = devicePixelRatio || 1, w = trend.clientWidth, h = trend.clientHeight, g = trend.getContext("2d");
+    if (!w) return;
+    trend.width = Math.round(w * dpr); trend.height = Math.round(h * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const n = Math.max(20, seen.length - 1), x = (i) => 1 + (i / n) * (w - 2), y = (v) => h - 2 - Math.max(0, (v - 0.4) / 0.6) * (h - 4);
+    g.strokeStyle = cssVar("--line"); g.lineWidth = 1; g.beginPath(); g.moveTo(0, y(0.5)); g.lineTo(w, y(0.5)); g.stroke();   // the 50% line
+    g.strokeStyle = cssVar("--fg"); g.lineWidth = 1.5; g.beginPath();
+    seen.forEach((v, i) => (i ? g.lineTo(x(i), y(v)) : g.moveTo(x(i), y(v)))); g.stroke();
+  }
   const city = makeSchelling($("sch-board"), {
-    size: 40, want: 0.3, empty: 0.1,
-    onStats: (s) => { $("g-sim").textContent = pct(s.similar); $("g-sad").textContent = pct(s.unhappy); $("g-round").textContent = s.round; },
+    size: 40, want: 0.3, empty: 0.1, paused: true,     // waits for Play, so nothing moves until the visitor asks
+    onStats: (s) => {
+      $("g-sim").textContent = pct(s.similar); $("g-sad").textContent = pct(s.unhappy); $("g-round").textContent = s.round;
+      seen.length = s.round; seen[s.round] = s.similar; drawTrend();   // a new shuffle starts the line again
+    },
     onSettle: () => { playBtn.textContent = "Play"; }   // everyone is content: stop
   });
+  addEventListener("resize", drawTrend); addEventListener("themechange", drawTrend);
   playBtn.textContent = city.playing ? "Pause" : "Play";
   playBtn.addEventListener("click", () => { city.playing ? city.pause() : city.play(); playBtn.textContent = city.playing ? "Pause" : "Play"; });
   $("step-btn").addEventListener("click", () => { city.pause(); playBtn.textContent = "Play"; city.step(); });
   $("reset-btn").addEventListener("click", () => { city.reset(); city.play(); playBtn.textContent = "Pause"; });
   $("want").addEventListener("input", (e) => {
     const v = e.target.value / 100; $("want-val").textContent = pct(v); city.setWant(v); city.play(); playBtn.textContent = "Pause";
-    $("sch-note").textContent = v === 0 ? "Nobody minds who lives next door, so nobody moves."
-      : v <= 0.35 ? "Even a mild wish like this ends with most residents living among their own group."
-      : v <= 0.6 ? "Stronger wishes sort the city faster and more sharply."
-      : "Ask for too much and some residents may never be content, so the city keeps churning.";
   });
   $("empty").addEventListener("input", (e) => { const v = e.target.value / 100; $("empty-val").textContent = pct(v); city.setEmpty(v); city.play(); playBtn.textContent = "Pause"; });
-})();
-
-// ---------- Home: the timeline fills as you read ----------
-(function () {
-  const line = document.getElementById("timeline"), items = [...line.children], years = [...document.querySelectorAll(".years button")];
-  function update() {
-    if (!line.offsetParent) return;                   // the home page isn't showing
-    const r = line.getBoundingClientRect(), mid = innerHeight * 0.55;
-    const f = Math.min(1, Math.max(0, (mid - r.top) / r.height));   // how much of the timeline is above the reading line
-    line.style.setProperty("--fill", f);
-    let on = 0; items.forEach((li, i) => { if (li.getBoundingClientRect().top < mid) on = i; });
-    items.forEach((li, i) => li.classList.toggle("on", i <= on && f > 0));
-    years.forEach((b) => b.classList.toggle("on", b.dataset.year === items[on].id && f > 0));
-  }
-  years.forEach((b) => b.addEventListener("click", () => document.getElementById(b.dataset.year).scrollIntoView({ behavior: still ? "auto" : "smooth", block: "center" })));
-  addEventListener("scroll", update, { passive: true }); addEventListener("resize", update);
-  window.updateTimeline = update;
 })();
 
 // ---------- CV: side menu jumps to a section and lights up the one you're reading ----------
@@ -867,7 +374,7 @@ makeSchelling(document.getElementById("case-schelling"), { size: 36, want: 0.4, 
 
 // ---------- Contact: the box opens the visitor's email app with the message filled in ----------
 // GitHub Pages can't send mail itself, so the form hands the message to the visitor's own email app.
-document.getElementById("write").addEventListener("submit", (e) => {
+document.getElementById("write")?.addEventListener("submit", (e) => {   // only the Contact page has the form
   e.preventDefault();                                                   // don't reload the page
   const form = e.target, status = document.getElementById("status");
   if (!form.checkValidity()) { status.textContent = "Please fill in your name, email and message."; return; }
@@ -880,26 +387,4 @@ document.getElementById("write").addEventListener("submit", (e) => {
   status.textContent = "Your email app should open with the message ready to send.";
 });
 
-// ===================== Pages: one view at a time, chosen by the address =====================
-const VIEWS = ["home", "projects", "dct", "schelling", "thinky", "cv", "contact"];
-const NAV = { projects: "projects", dct: "projects", schelling: "projects", thinky: "projects", cv: "cv", contact: "contact" };
-function show(name, jump = true) {
-  if (!VIEWS.includes(name)) name = "home";
-  document.querySelectorAll(".view").forEach((v) => v.classList.toggle("on", v.dataset.view === name));
-  document.querySelectorAll(".bar nav a").forEach((a) => a.toggleAttribute("aria-current", a.dataset.go === NAV[name]));
-  document.querySelectorAll(".bar nav a[aria-current]").forEach((a) => a.setAttribute("aria-current", "page"));
-  if (jump) scrollTo(0, 0);
-  dispatchEvent(new Event("resize"));                  // canvases in the new view size themselves
-  window.updateTimeline && window.updateTimeline(); progress();
-}
-document.addEventListener("click", (e) => {
-  const a = e.target.closest && e.target.closest("[data-go]");
-  if (!a) return;
-  e.preventDefault();
-  const name = a.dataset.go;
-  if (location.hash.slice(1) !== name) { try { history.pushState(null, "", "#" + name); } catch (err) {} }
-  show(name);
-});
-addEventListener("hashchange", () => show(location.hash.slice(1)));
-addEventListener("popstate", () => show(location.hash.slice(1)));
-show(location.hash.slice(1), false);
+progress();
