@@ -1,0 +1,25 @@
+# The website checks (no phone number, nothing private, no PDFs, the quote shortlist, files present)
+# on every push and pull request, so commits made anywhere else, such as Claude in the cloud, are checked too.
+name: Site check
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: gem install jekyll -v 3.10.0 --no-document   # the version GitHub Pages builds with
+      - run: jekyll build
+      - run: python tests/check_site.py

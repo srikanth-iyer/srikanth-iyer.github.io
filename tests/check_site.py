@@ -94,6 +94,18 @@ for key in ("dateCreated", "dateModified"):
     if not data.get(key):
         problems.append(f"structured data has no {key}")
 
+# The footer quotes are exactly my shortlist of nine (from _data/quotes.yml on claude/site-plain-v1)
+js = (SITE / "assets/js/site.js").read_text(encoding="utf-8")
+quotes_block = re.search(r"const QUOTES = \[(.*?)\n\];", js, re.S)
+by = re.findall(r'^\s*\[".*", "(.*)"\],$', quotes_block.group(1), re.M) if quotes_block else []
+SHORTLIST = ["Leonard Cohen, Anthem", "Merlin Sheldrake, Entangled Life",
+             "Ursula K. Le Guin, The Left Hand of Darkness", "Ursula K. Le Guin",
+             "Terry Pratchett, A Hat Full of Sky", "Terry Pratchett, Hogfather",
+             "Terry Pratchett, Monstrous Regiment", "Terry Pratchett, The Wee Free Men",
+             "Terry Pratchett, A Hat Full of Sky"]
+if by != SHORTLIST:
+    problems.append(f"footer quotes are not the shortlist of nine: {by}")
+
 # Every local file the page uses exists, and the custom domain is kept
 for link in set(p.links):
     if not (SITE / link.lstrip("/").split("#")[0]).exists():
@@ -103,7 +115,7 @@ for f in ("CNAME", "favicon.ico", "assets/css/site.css", "assets/js/site.js"):
         problems.append(f"missing file: /{f}")
 
 # Only the site itself is published: nothing else from the repo or this computer ends up in _site
-PUBLIC = {"index.html", "CNAME", "favicon.ico", "WEBSITE-RULES.md"}       # allowed files at the top level
+PUBLIC = {"index.html", "404.html", "CNAME", "favicon.ico", "WEBSITE-RULES.md"}       # allowed files at the top level
 for f in SITE.rglob("*"):
     if f.is_file():
         rel = f.relative_to(SITE).as_posix()                       # e.g. "assets/css/site.css"
