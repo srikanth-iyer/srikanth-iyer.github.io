@@ -344,8 +344,8 @@ footer .fine { margin-top: 36px; font-family: var(--mono); font-size: 11.5px; co
   --cell-on: #100f0f; --cell-off: #e6e4d9; --accent-bright: #24837b;
   --group-a: #205ea6; --group-b: #bc5215;
   --shadow-hard: none; --halo: transparent;
-  /* one typeface for every voice */
-  --display: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* one typeface for every voice; the lines that are italic in the Ripple look use its own italic */
+  --display: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --voice: var(--display); --body: var(--display); --mono: var(--display); --hand: var(--display);
 }
 @media (prefers-color-scheme: dark) {
@@ -374,7 +374,7 @@ footer .fine { margin-top: 36px; font-family: var(--mono); font-size: 11.5px; co
 
 /* headings: semibold, modest sizes; the second voice becomes a plain grey line */
 :root[data-look="plain"] .two { font-weight: 600; letter-spacing: -0.015em; line-height: 1.2; }
-:root[data-look="plain"] .two em { font-style: normal; font-weight: 400; letter-spacing: -0.01em; margin-top: .1em; }
+:root[data-look="plain"] .two em { font-style: italic; font-weight: 400; letter-spacing: -0.01em; margin-top: .1em; }
 :root[data-look="plain"] h1.two { font-size: clamp(30px, 4vw, 40px); }
 :root[data-look="plain"] .page-head h1.two { font-size: clamp(28px, 3.6vw, 36px); }
 :root[data-look="plain"] h2.two { font-size: clamp(22px, 2.6vw, 28px); }
@@ -388,8 +388,8 @@ footer .fine { margin-top: 36px; font-family: var(--mono); font-size: 11.5px; co
   text-transform: none; letter-spacing: 0; font-size: 14px; font-weight: 400; color: var(--muted); }
 :root[data-look="plain"] .chapter > .gut .label b { font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
 :root[data-look="plain"] .hand { font-size: 15px; font-weight: 400; color: var(--muted); }
-:root[data-look="plain"] .numeral { font-style: normal; font-weight: 600; font-size: 44px; color: var(--fg); }
-:root[data-look="plain"] .quote { font-style: normal; font-size: 18px; border-left: 2px solid var(--line); }
+:root[data-look="plain"] .numeral { font-style: italic; font-weight: 600; font-size: 44px; color: var(--fg); }
+:root[data-look="plain"] .quote { font-style: italic; font-size: 18px; border-left: 2px solid var(--line); }
 :root[data-look="plain"] footer .motto { font-style: normal; font-size: 17px; }
 
 /* boxes: no glass, no shadows, no tilts; thin rules instead */
@@ -475,7 +475,7 @@ a[href^="http"]::after { content: "\2197"; display: inline-block; font-size: .68
 @keyframes secflash { from { background: color-mix(in srgb, var(--fg) 12%, transparent); } to { background: transparent; } }
 /* Plain CV: the subtitle under the name a little brighter than body text, and the second line of each
    entry between body text and the entry title */
-:root[data-look="plain"] [data-view="cv"] .page-head h1 em { color: color-mix(in srgb, var(--fg) 55%, var(--fg-2)); }
+:root[data-look="plain"] [data-view="cv"] .page-head h1 em { color: color-mix(in srgb, var(--fg) 55%, var(--fg-2)); font-size: .7em; margin-top: .3em; }   /* a smaller italic subheader */
 :root[data-look="plain"] .cv .entry .s { color: color-mix(in srgb, var(--fg) 50%, var(--fg-2)); }
 /* Links: the same colour as the text around them; the underline is what marks them */
 a { color: inherit; }
@@ -676,3 +676,8 @@ footer .fine { text-align: center; margin-top: 56px; }
   :root[data-v2] .ln-tile:first-child .ln-ico { aspect-ratio: 4 / 3; }
 }
 @media (max-width: 520px) { .ln-face { align-items: flex-start; } .ln-photo2 { width: 120px; height: 151px; } }
+
+/* The blinking cursor after the name in the header: one second on, one second off */
+.brand i { width: 2px; height: 1.05em; margin-left: 3px; background: var(--spot); border-radius: 1px; display: inline-block; animation: blink 2s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .brand i { animation: none; } }
