@@ -18,7 +18,7 @@
 <script>try { const t = localStorage.getItem("theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
 {%- if page.url == "/" %}
 <!-- Old links such as srikanthiyer.com/#cv go to the page that now holds that section -->
-<script>{ const to = { projects: "/projects/", dct: "/projects/dct/", schelling: "/projects/schelling/", thinky: "/projects/thinky/", cv: "/cv/", contact: "/contact/" }[location.hash.slice(1)]; if (to) location.replace(to); }</script>
+<script>{ const to = { projects: "/projects/", dct: "/projects/dct/", schelling: "/projects/schelling/", thinky: "/projects/thinky/", cv: "/cv/", contact: "/contact/", resonances: "/resonances/" }[location.hash.slice(1)]; if (to) location.replace(to); }</script>
 {%- endif %}
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png">
@@ -60,6 +60,7 @@
       <a class="brand" href="/">Srikanth Iyer<i aria-hidden="true"></i></a>
       <nav aria-label="Main">
         <a href="/projects/"{% if page.nav == "projects" %} aria-current="page"{% endif %}>Projects</a>
+        <a href="/resonances/"{% if page.nav == "resonances" %} aria-current="page"{% endif %}>Resonances</a>
         <a href="/cv/"{% if page.nav == "cv" %} aria-current="page"{% endif %}>CV</a>
         <a href="/contact/"{% if page.nav == "contact" %} aria-current="page"{% endif %}>Contact</a>
       </nav>

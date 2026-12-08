@@ -1,0 +1,114 @@
+{
+  "about": "Books on the Resonances page. Add one by adding an entry and its image in assets/img/resonances/. cover = image name without .webp; ol = Open Library work id; reading: true puts a book at the top as the one being read now.",
+  "books": [
+    {
+      "title": "Small Gods",
+      "author": "Terry Pratchett",
+      "cover": "small-gods",
+      "ol": "OL453697W"
+    },
+    {
+      "title": "Night Watch",
+      "author": "Terry Pratchett",
+      "cover": "night-watch",
+      "ol": "OL453809W"
+    },
+    {
+      "title": "The Wee Free Men",
+      "author": "Terry Pratchett",
+      "cover": "wee-free-men",
+      "ol": "OL453748W"
+    },
+    {
+      "title": "Lords and Ladies",
+      "author": "Terry Pratchett",
+      "cover": "lords-and-ladies",
+      "ol": "OL453787W"
+    },
+    {
+      "title": "The Left Hand of Darkness",
+      "author": "Ursula K. Le Guin",
+      "cover": "left-hand-of-darkness",
+      "ol": "OL59800W"
+    },
+    {
+      "title": "The Dispossessed",
+      "author": "Ursula K. Le Guin",
+      "cover": "the-dispossessed",
+      "ol": "OL59863W"
+    },
+    {
+      "title": "The Earthsea Trilogy",
+      "author": "Ursula K. Le Guin",
+      "cover": "earthsea-trilogy",
+      "ol": "OL59796W"
+    },
+    {
+      "title": "Entangled Life",
+      "author": "Merlin Sheldrake",
+      "cover": "entangled-life",
+      "ol": "OL20758206W"
+    },
+    {
+      "title": "The Song of the Cell",
+      "author": "Siddhartha Mukherjee",
+      "cover": "song-of-the-cell",
+      "ol": "OL27846773W",
+      "reading": true
+    },
+    {
+      "title": "The Emperor of All Maladies",
+      "author": "Siddhartha Mukherjee",
+      "cover": "emperor-of-all-maladies",
+      "ol": "OL15540668W"
+    },
+    {
+      "title": "The Gene",
+      "author": "Siddhartha Mukherjee",
+      "cover": "the-gene",
+      "ol": "OL17762235W"
+    },
+    {
+      "title": "Thinking, Fast and Slow",
+      "author": "Daniel Kahneman",
+      "cover": "thinking-fast-and-slow",
+      "ol": "OL15992072W"
+    },
+    {
+      "title": "Time Travel",
+      "author": "James Gleick",
+      "cover": "time-travel",
+      "ol": "OL17601078W"
+    },
+    {
+      "title": "Atomic Habits",
+      "author": "James Clear",
+      "cover": "atomic-habits",
+      "ol": "OL17930368W"
+    },
+    {
+      "title": "Ways of Seeing",
+      "author": "John Berger",
+      "cover": "ways-of-seeing",
+      "ol": "OL1980231W"
+    },
+    {
+      "title": "Thinking in Systems",
+      "author": "Donella H. Meadows",
+      "cover": "thinking-in-systems",
+      "ol": "OL3737036W"
+    },
+    {
+      "title": "Complexity",
+      "author": "Melanie Mitchell",
+      "cover": "complexity",
+      "ol": "OL2936542W"
+    },
+    {
+      "title": "The Broken Earth Trilogy",
+      "author": "N. K. Jemisin",
+      "cover": "broken-earth-trilogy",
+      "ol": "OL19627434W"
+    }
+  ]
+}

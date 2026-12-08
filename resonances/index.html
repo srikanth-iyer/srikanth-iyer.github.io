@@ -1,0 +1,32 @@
+---
+layout: default
+title: "Resonances · Srikanth Iyer"
+description: "Books that struck a chord with me, and resonate still."
+nav: resonances
+---
+{%- assign d = site.data.resonances -%}
+<section class="view on" data-view="resonances" aria-label="Resonances">
+  <div class="crumbs"><a href="/">Home</a> / Resonances</div>
+  <header class="page-head">
+    <h1 class="two">Resonances</h1>
+    <p class="lede">Things that struck a chord with me, and resonate still.</p>
+  </header>
+
+  {%- for b in d.books %}{% if b.reading %}
+  <div class="rs-now">
+    <a class="cv" href="https://openlibrary.org/works/{{ b.ol }}" tabindex="-1" aria-hidden="true"><img src="/assets/img/resonances/{{ b.cover }}.webp" alt="" width="120" height="180"></a>
+    <div><p class="lbl">Reading now</p><h2><a href="https://openlibrary.org/works/{{ b.ol }}">{{ b.title }}</a></h2><p>{{ b.author }}</p></div>
+  </div>
+  {%- endif %}{% endfor %}
+
+  <ul class="rs-grid" id="shelf" aria-label="Books">
+    {%- for b in d.books %}{% unless b.reading %}
+    <li><a class="cv" href="https://openlibrary.org/works/{{ b.ol }}" tabindex="-1" aria-hidden="true"><img src="/assets/img/resonances/{{ b.cover }}.webp" alt="" loading="lazy" width="200" height="300"></a>
+      <h3><a href="https://openlibrary.org/works/{{ b.ol }}">{{ b.title }}</a></h3><p>{{ b.author }}</p></li>
+    {%- endunless %}{% endfor %}
+  </ul>
+
+  <p class="rs-credit">Book covers from <a href="https://openlibrary.org">Open Library</a> and <a href="https://en.wikipedia.org">Wikipedia</a>. Each title links to its Open Library page.</p>
+</section>
+<!-- A new order on every visit (Fisher-Yates shuffle); without JavaScript the shelf keeps the data file's order -->
+<script>{ const s = document.getElementById("shelf"); const a = [...s.children]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } s.append(...a); }</script>

@@ -7,7 +7,8 @@ sys.stdout.reconfigure(encoding="utf-8", errors="replace")       # so the Window
 SITE = pathlib.Path(__file__).resolve().parent.parent / "_site"   # where Jekyll puts the built site
 PAGES = {"/": "index.html", "/projects/": "projects/index.html", "/projects/dct/": "projects/dct/index.html",
          "/projects/schelling/": "projects/schelling/index.html", "/projects/thinky/": "projects/thinky/index.html",
-         "/cv/": "cv/index.html", "/contact/": "contact/index.html"}
+         "/cv/": "cv/index.html", "/contact/": "contact/index.html",
+         "/resonances/": "resonances/index.html"}
 problems = []                                                     # every failed check goes here
 
 
