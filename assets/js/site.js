@@ -28,7 +28,7 @@ function progress() {
 addEventListener("scroll", progress, { passive: true }); addEventListener("resize", progress);
 
 // ===================== A quote I like, in the footer =====================
-// Each visit shows one at random from my shortlist of nine; "another" shows the next.
+// Each visit shows one at random from my shortlist of nine; "New quote" shows the next.
 // Credits name the author and the work (never a character); chapters only where checked against the text.
 const QUOTES = [
   ["There is a crack in everything. That's how the light gets in.", "Leonard Cohen, “Anthem”, The Future (1992)"],
@@ -42,32 +42,35 @@ const QUOTES = [
   ["Coming back to where you started is not the same as never leaving.", "Terry Pratchett, A Hat Full of Sky (2004), ch. 15"],
 ];
 let quoteAt = (Math.random() * QUOTES.length) | 0;      // a random one each visit
+let tallest = 0;                                         // height of the tallest quote plus its credit, set below
 function showQuote() {
-  document.getElementById("quote").textContent = QUOTES[quoteAt][0];
-  document.getElementById("quote-by").textContent = QUOTES[quoteAt][1];
+  const q = document.getElementById("quote"), by = document.getElementById("quote-by");
+  q.textContent = QUOTES[quoteAt][0];
+  by.textContent = QUOTES[quoteAt][1];
+  // The credit sits right under each quote; the spare room goes below it, so the "New quote" link never moves.
+  by.style.paddingBottom = "";
+  const used = by.getBoundingClientRect().bottom - q.getBoundingClientRect().top;
+  by.style.paddingBottom = Math.max(0, tallest - used) + "px";
 }
 document.getElementById("another").addEventListener("click", () => { quoteAt = (quoteAt + 1) % QUOTES.length; showQuote(); });
-showQuote();
-// Keep the footer still when the quote changes: measure every quote at the current width (in an
-// invisible copy of the quote box) and reserve room for the tallest, so only the words change.
+// Keep the footer still when the quote changes: measure every quote and its credit at the current
+// width (in an invisible copy of the quote box) and reserve room for the tallest, so only the words change.
 function reserveQuoteSpace() {
-  const q = document.getElementById("quote"), cap = q.parentElement.querySelector("figcaption");
-  const box = q.closest(".quote-box");
-  q.style.minHeight = ""; cap.style.minHeight = "";
+  const box = document.getElementById("quote").closest(".quote-box");
   const ghost = box.cloneNode(true);
   ghost.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));   // no duplicate ids
   ghost.setAttribute("aria-hidden", "true");
   ghost.style.cssText = `position:absolute; visibility:hidden; pointer-events:none; left:0; top:0; width:${box.getBoundingClientRect().width}px; margin:0;`;
   box.parentElement.append(ghost);
-  const gq = ghost.querySelector(".motto"), gby = ghost.querySelector("figcaption span"), gcap = ghost.querySelector("figcaption");
-  let tallQ = 0, tallCap = 0;
-  for (const [text, by] of QUOTES) {
-    gq.textContent = text; gby.textContent = by;
-    tallQ = Math.max(tallQ, gq.getBoundingClientRect().height);
-    tallCap = Math.max(tallCap, gcap.getBoundingClientRect().height);
+  const gq = ghost.querySelector(".motto"), gby = ghost.querySelector("figcaption span");
+  gby.style.paddingBottom = "";
+  tallest = 0;
+  for (const [text, credit] of QUOTES) {
+    gq.textContent = text; gby.textContent = credit;
+    tallest = Math.max(tallest, gby.getBoundingClientRect().bottom - gq.getBoundingClientRect().top);
   }
   ghost.remove();
-  q.style.minHeight = tallQ + "px"; cap.style.minHeight = tallCap + "px";
+  showQuote();
 }
 reserveQuoteSpace();
 addEventListener("resize", reserveQuoteSpace);
